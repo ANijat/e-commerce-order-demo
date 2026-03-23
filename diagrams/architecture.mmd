@@ -1,0 +1,56 @@
+graph TD
+    Client["Client App<br/>(Web/Mobile)"]
+    APIGW["API Gateway"]
+    OrderSvc["Order Service<br/>(Lambda)"]
+    DDB_Orders["DynamoDB<br/>Orders Table"]
+    DDB_Products["DynamoDB<br/>Products Table"]
+    EB["Amazon EventBridge"]
+    InvoiceSvc["Invoice Service<br/>(Lambda)"]
+    PaymentSvc["Payment Service<br/>(Lambda)"]
+    ShipmentSvc["Shipment Service<br/>(Lambda)"]
+    NotifSvc["Notification Service<br/>(Lambda)"]
+    S3["S3<br/>Invoices"]
+    Stripe["Stripe API"]
+    FedEx["FedEx API"]
+    SES["Amazon SES"]
+
+    Client -->|"POST /v1/orders"| APIGW
+    Client -->|"GET /v1/orders/:id"| APIGW
+    APIGW --> OrderSvc
+    OrderSvc --> DDB_Orders
+    OrderSvc --> DDB_Products
+    OrderSvc -->|"order.created"| EB
+
+    EB -->|"order.created"| InvoiceSvc
+    EB -->|"invoice.issued"| PaymentSvc
+    EB -->|"payment.completed"| ShipmentSvc
+    EB -->|"ALL events"| NotifSvc
+
+    InvoiceSvc --> S3
+    InvoiceSvc --> DDB_Orders
+    InvoiceSvc -->|"invoice.issued"| EB
+
+    PaymentSvc --> Stripe
+    PaymentSvc --> DDB_Orders
+    PaymentSvc -->|"payment.completed<br/>payment.failed"| EB
+
+    ShipmentSvc --> FedEx
+    ShipmentSvc --> DDB_Orders
+    ShipmentSvc -->|"shipment.dispatched<br/>shipment.failed"| EB
+
+    NotifSvc --> SES
+
+    style Client fill:#e1f5fe
+    style APIGW fill:#fff3e0
+    style EB fill:#fce4ec
+    style OrderSvc fill:#e8f5e9
+    style InvoiceSvc fill:#e8f5e9
+    style PaymentSvc fill:#e8f5e9
+    style ShipmentSvc fill:#e8f5e9
+    style NotifSvc fill:#e8f5e9
+    style S3 fill:#f3e5f5
+    style Stripe fill:#f3e5f5
+    style FedEx fill:#f3e5f5
+    style SES fill:#f3e5f5
+    style DDB_Orders fill:#fff9c4
+    style DDB_Products fill:#fff9c4

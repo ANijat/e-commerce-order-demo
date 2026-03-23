@@ -1,0 +1,68 @@
+sequenceDiagram
+    participant C as Client
+    participant AG as API Gateway
+    participant OS as Order Service
+    participant DB as DynamoDB
+    participant EB as EventBridge
+    participant IS as Invoice Service
+    participant S3 as S3
+    participant PS as Payment Service
+    participant ST as Stripe
+    participant SS as Shipment Service
+    participant FX as FedEx
+    participant NS as Notification Service
+    participant SES as SES
+
+    C->>AG: POST /v1/orders
+    AG->>OS: Invoke Lambda
+    OS->>DB: Look up product prices
+    DB-->>OS: Product data
+    OS->>DB: PutItem (order, status=PENDING)
+    DB-->>OS: OK (conditional write)
+    OS->>EB: order.created
+    OS-->>AG: 201 Created
+    AG-->>C: 201 { orderId, status: PENDING }
+
+    Note over EB: Fan-out to subscribers
+
+    par Invoice Service
+        EB->>IS: order.created
+        IS->>IS: Generate PDF
+        IS->>S3: Upload invoice PDF
+        S3-->>IS: OK
+        IS->>DB: Update status → INVOICED
+        IS->>EB: invoice.issued
+    and Notification Service
+        EB->>NS: order.created
+        NS->>SES: "Order Received" email
+    end
+
+    EB->>PS: invoice.issued
+    PS->>ST: Create PaymentIntent (idempotency key = orderId)
+
+    alt Payment succeeds
+        ST-->>PS: PaymentIntent confirmed
+        PS->>DB: Update status → PAID
+        PS->>EB: payment.completed
+
+        EB->>NS: payment.completed
+        NS->>SES: "Payment Confirmed" email
+
+        EB->>SS: payment.completed
+        SS->>FX: Create shipment
+        FX-->>SS: Tracking number
+        SS->>DB: Update status → SHIPPED, store tracking
+        SS->>EB: shipment.dispatched
+
+        EB->>NS: shipment.dispatched
+        NS->>SES: "Order Shipped" email with tracking
+    else Payment fails
+        ST-->>PS: Charge declined
+        PS->>DB: Update status → PAYMENT_FAILED
+        PS->>EB: payment.failed
+
+        EB->>NS: payment.failed
+        NS->>SES: "Payment Issue" email
+    end
+
+    Note over C: Client polls GET /v1/orders/:orderId for status updates
