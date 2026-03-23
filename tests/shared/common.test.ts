@@ -16,21 +16,21 @@ describe("calculateTotals", () => {
 
   it("applies flat-rate shipping", () => {
     const result = calculateTotals(TEST_LINE_ITEMS);
-    expect(result.shippingCost).toBe(5.99);
+    expect(result.shippingCost).toBe(3.99);
   });
 
   it("calculates correct total", () => {
     const result = calculateTotals(TEST_LINE_ITEMS);
-    // 112.97 + 10.05 + 5.99 = 129.01
-    expect(result.total).toBe(129.01);
+    // 112.97 + 10.05 + 3.99 = 127.01
+    expect(result.total).toBe(127.01);
   });
 
   it("handles an empty items array", () => {
     const result = calculateTotals([]);
     expect(result.subtotal).toBe(0);
     expect(result.tax).toBe(0);
-    expect(result.shippingCost).toBe(5.99);
-    expect(result.total).toBe(5.99);
+    expect(result.shippingCost).toBe(3.99);
+    expect(result.total).toBe(3.99);
   });
 
   it("handles a single item", () => {
@@ -39,7 +39,7 @@ describe("calculateTotals", () => {
     ]);
     expect(result.subtotal).toBe(100);
     expect(result.tax).toBe(8.9); // 100 * 0.089
-    expect(result.total).toBe(114.89); // 100 + 8.9 + 5.99
+    expect(result.total).toBe(112.89); // 100 + 8.9 + 3.99
   });
 
   it("rounds tax to two decimal places", () => {
